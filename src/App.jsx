@@ -515,7 +515,7 @@ function ComparisonCard({ current, previous }) {
 
 // ─── Pomodoro Timer ───────────────────────────────────────────────────────────
 
-function PomodoroTimer({ onSessionComplete, subjects }) {
+function PomodoroTimer({ onSessionComplete, subjects, isMobile }) {
   const defaultPresets = [
     { label: 'Clásico', work: 25, short: 5, long: 15 },
     { label: 'Largo', work: 50, short: 10, long: 20 },
@@ -838,7 +838,7 @@ function EditModal({ session, onSave, onClose }) {
 
 // ─── Subjects Manager ─────────────────────────────────────────────────────────
 
-function SubjectsManager({ subjects, onAdd, onDelete }) {
+function SubjectsManager({ subjects, onAdd, onDelete, isMobile }) {
   const [newName, setNewName] = React.useState('')
 
   function handleAdd() {
@@ -1111,28 +1111,9 @@ function CalendarNotes({ notes, subjects, onAddNote, onDeleteNote }) {
   )
 }
 
-// ─── Main App ─────────────────────────────────────────────────────────────────
-
-export default function App({ session }) {
-  const [sessions, setSessions] = React.useState([])
-  const [subjects, setSubjects] = React.useState([])
-  const [notes, setNotes] = React.useState([])
-  const [loading, setLoading] = React.useState(true)
-  const [tab, setTab] = React.useState('dashboard')
-  const isMobile = useIsMobile()
-
   // ─── Styles ───────────────────────────────────────────────────────────────────
 
   const styles = {
-    page: {
-      minHeight: '100vh',
-      width: '100%',
-      padding: isMobile ? '24px 16px 80px' : '40px 32px 80px',
-      fontFamily: '"SF Pro Display", -apple-system, "Inter", "Helvetica Neue", sans-serif',
-      color: 'rgba(255,255,255,0.88)',
-      position: 'relative',
-      boxSizing: 'border-box',
-    },
     container: {
       maxWidth: '1600px',
       margin: '0 auto',
@@ -1181,6 +1162,27 @@ export default function App({ session }) {
       marginBottom: '8px',
     },
   }
+
+  const pageBase = {
+    minHeight: '100vh',
+    width: '100%',
+    fontFamily: '"SF Pro Display", -apple-system, "Inter", "Helvetica Neue", sans-serif',
+    color: 'rgba(255,255,255,0.88)',
+    position: 'relative',
+    boxSizing: 'border-box',
+  }
+
+
+// ─── Main App ─────────────────────────────────────────────────────────────────
+
+export default function App({ session }) {
+  const [sessions, setSessions] = React.useState([])
+  const [subjects, setSubjects] = React.useState([])
+  const [notes, setNotes] = React.useState([])
+  const [loading, setLoading] = React.useState(true)
+  const [tab, setTab] = React.useState('dashboard')
+  const isMobile = useIsMobile()
+  const pagePadding = isMobile ? '24px 16px 80px' : '40px 32px 80px'
 
   // Form state
   const [subject, setSubject] = React.useState('')
@@ -1352,7 +1354,7 @@ export default function App({ session }) {
     <>
       <GlobalStyles />
       <Background />
-      <div style={styles.page}>
+      <div style={{ ...pageBase, padding: pagePadding }}>
         <div style={styles.container}>
           {/* Header */}
           <div style={styles.header}>
@@ -1462,7 +1464,7 @@ export default function App({ session }) {
 
           {/* ── Subjects ───────────────────────────────────────────────────── */}
           {tab === 'subjects' && (
-            <SubjectsManager subjects={subjects} onAdd={addSubject} onDelete={deleteSubject} />
+            <SubjectsManager subjects={subjects} onAdd={addSubject} onDelete={deleteSubject} isMobile={isMobile} />
           )}
 
           {/* ── Sessions ───────────────────────────────────────────────────── */}
@@ -1619,7 +1621,7 @@ export default function App({ session }) {
 
           {/* ── Pomodoro ───────────────────────────────────────────────────── */}
           {tab === 'pomodoro' && (
-            <PomodoroTimer onSessionComplete={addPomodoroSession} subjects={subjects} />
+            <PomodoroTimer onSessionComplete={addPomodoroSession} subjects={subjects} isMobile={isMobile} />
           )}
         </div>
 
