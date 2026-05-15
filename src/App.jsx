@@ -1,5 +1,6 @@
 import React from 'react'
 import { supabase } from './supabase'
+import { useIsMobile } from './hooks/useIsMobile'
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
@@ -57,8 +58,10 @@ function getConsecutiveDays(sessions) {
     if (diff === 1) streak++
     else break
   }
-  const today = new Date().toISOString().split('T')[0]
-  const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0]
+  const now = new Date()
+  const today = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`
+  const yest = new Date(now); yest.setDate(now.getDate() - 1)
+  const yesterday = `${yest.getFullYear()}-${String(yest.getMonth()+1).padStart(2,'0')}-${String(yest.getDate()).padStart(2,'0')}`
   if (dates[0] !== today && dates[0] !== yesterday) return 0
   return streak
 }
@@ -86,7 +89,7 @@ function getHeatmapData(sessions, weeks = 14) {
   const start = new Date(end)
   start.setDate(end.getDate() - weeks * 7 + 1)
   for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
-    const key = d.toISOString().split('T')[0]
+    const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
     days.push({ date: key, hours: map[key] || 0 })
   }
   return days
@@ -245,7 +248,36 @@ function Background() {
 
 // ─── Tab Bar ─────────────────────────────────────────────────────────────────
 
-function TabBar({ tabs, active, onChange }) {
+function TabBar({ tabs, active, onChange, isMobile }) {
+  if (isMobile) {
+    return (
+      <div style={{ marginBottom: '28px' }}>
+        <select
+          value={active}
+          onChange={e => onChange(e.target.value)}
+          style={{
+            width: '100%',
+            padding: '14px 18px',
+            borderRadius: '20px',
+            border: '1px solid rgba(255,255,255,0.12)',
+            background: 'rgba(255,255,255,0.07)',
+            backdropFilter: 'blur(16px)',
+            color: 'white',
+            fontSize: '15px',
+            fontWeight: '600',
+            outline: 'none',
+            fontFamily: 'inherit',
+            cursor: 'pointer',
+          }}
+        >
+          {tabs.map(t => (
+            <option key={t.id} value={t.id}>{t.icon} {t.label}</option>
+          ))}
+        </select>
+      </div>
+    )
+  }
+
   return (
     <div style={{
       display: 'flex', gap: '4px', padding: '6px',
@@ -257,6 +289,7 @@ function TabBar({ tabs, active, onChange }) {
       width: 'fit-content',
       marginBottom: '36px',
       boxShadow: '0 4px 24px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.1)',
+      flexWrap: 'wrap',
     }}>
       {tabs.map(t => (
         <button key={t.id} onClick={() => onChange(t.id)} className="tab-btn" style={{
@@ -483,16 +516,34 @@ function ComparisonCard({ current, previous }) {
 // ─── Pomodoro Timer ───────────────────────────────────────────────────────────
 
 function PomodoroTimer({ onSessionComplete, subjects }) {
+  const defaultPresets = [
+    { label: 'Clásico', work: 25, short: 5, long: 15 },
+    { label: 'Largo', work: 50, short: 10, long: 20 },
+    { label: 'Rápido', work: 15, short: 3, long: 10 },
+  ]
+
+  const [presets, setPresets] = React.useState(defaultPresets)
+  const [activePreset, setActivePreset] = React.useState(0)
   const [subject, setSubject] = React.useState(subjects[0] || '')
   const [mode, setMode] = React.useState('work')
-  const [timeLeft, setTimeLeft] = React.useState(POMODORO_DURATION)
+  const [timeLeft, setTimeLeft] = React.useState(defaultPresets[0].work * 60)
   const [running, setRunning] = React.useState(false)
   const [count, setCount] = React.useState(0)
   const [history, setHistory] = React.useState([])
   const intervalRef = React.useRef(null)
 
-  const durations = { work: POMODORO_DURATION, short: SHORT_BREAK, long: LONG_BREAK }
+  // Custom preset form
+  const [showCustom, setShowCustom] = React.useState(false)
+  const [customLabel, setCustomLabel] = React.useState('')
+  const [customWork, setCustomWork] = React.useState(25)
+  const [customShort, setCustomShort] = React.useState(5)
+  const [customLong, setCustomLong] = React.useState(15)
+
+  const preset = presets[activePreset]
+  const durations = { work: preset.work * 60, short: preset.short * 60, long: preset.long * 60 }
   const labels = { work: 'Foco', short: 'Descanso corto', long: 'Descanso largo' }
+  const modeColors = { work: 'rgba(139,92,246,0.8)', short: 'rgba(34,197,94,0.8)', long: 'rgba(6,182,212,0.8)' }
+  const modeGlows = { work: 'rgba(139,92,246,0.6)', short: 'rgba(34,197,94,0.6)', long: 'rgba(6,182,212,0.6)' }
 
   React.useEffect(() => {
     if (subjects.length && !subject) setSubject(subjects[0])
@@ -505,15 +556,28 @@ function PomodoroTimer({ onSessionComplete, subjects }) {
           if (t <= 1) {
             clearInterval(intervalRef.current)
             setRunning(false)
+            // Notificación sonora simple
+            try { new Audio('data:audio/wav;base64,UklGRl9vT19XQVZFZm10IBAAAA').play() } catch(e) {}
             if (mode === 'work') {
               const newCount = count + 1
               setCount(newCount)
-              const hrs = POMODORO_DURATION / 3600
+              const hrs = preset.work / 60
               setHistory(h => [...h, { subject, hrs, time: new Date().toLocaleTimeString() }])
               if (subject) onSessionComplete(subject, hrs)
-              if (newCount % 4 === 0) setMode('long')
-              else setMode('short')
-            } else setMode('work')
+              const nextMode = newCount % 4 === 0 ? 'long' : 'short'
+              setMode(nextMode)
+              // Auto-arrancar descanso después de 1.5s
+              setTimeout(() => {
+                setTimeLeft(durations[nextMode])
+                setRunning(true)
+              }, 1500)
+            } else {
+              setMode('work')
+              setTimeout(() => {
+                setTimeLeft(durations['work'])
+                setRunning(true)
+              }, 1500)
+            }
             return 0
           }
           return t - 1
@@ -521,7 +585,37 @@ function PomodoroTimer({ onSessionComplete, subjects }) {
       }, 1000)
     } else clearInterval(intervalRef.current)
     return () => clearInterval(intervalRef.current)
-  }, [running, mode])
+  }, [running, mode, count, preset])
+
+  function switchPreset(i) {
+    setActivePreset(i)
+    setRunning(false)
+    setMode('work')
+    setTimeLeft(presets[i].work * 60)
+  }
+
+  function switchMode(m) {
+    setMode(m)
+    setRunning(false)
+    setTimeLeft(durations[m])
+  }
+
+  function addCustomPreset() {
+    if (!customLabel.trim()) return
+    const newPreset = { label: customLabel.trim(), work: Number(customWork), short: Number(customShort), long: Number(customLong) }
+    const updated = [...presets, newPreset]
+    setPresets(updated)
+    setShowCustom(false)
+    setCustomLabel('')
+    switchPreset(updated.length - 1)
+  }
+
+  function deletePreset(i) {
+    if (presets.length <= 1) return
+    const updated = presets.filter((_, idx) => idx !== i)
+    setPresets(updated)
+    switchPreset(0)
+  }
 
   const mins = String(Math.floor(timeLeft / 60)).padStart(2, '0')
   const secs = String(timeLeft % 60).padStart(2, '0')
@@ -529,35 +623,97 @@ function PomodoroTimer({ onSessionComplete, subjects }) {
   const circumference = 2 * Math.PI * 90
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: '24px' }}>
       <div style={glass.card}>
         <h2 style={styles.cardTitle}>Temporizador Pomodoro</h2>
+
+        {/* Preset selector */}
+        <div style={{ marginBottom: '20px' }}>
+          <p style={styles.label}>Preset</p>
+          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+            {presets.map((p, i) => (
+              <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                <button onClick={() => switchPreset(i)} style={{
+                  ...glass.pill, cursor: 'pointer', fontSize: '13px',
+                  background: activePreset === i ? 'rgba(139,92,246,0.35)' : 'rgba(255,255,255,0.06)',
+                  color: activePreset === i ? 'white' : 'rgba(255,255,255,0.5)',
+                  border: `1px solid ${activePreset === i ? 'rgba(139,92,246,0.5)' : 'rgba(255,255,255,0.1)'}`,
+                  fontWeight: activePreset === i ? '600' : '400',
+                }}>
+                  {p.label} <span style={{ opacity: 0.6, fontSize: '11px' }}>{p.work}m</span>
+                </button>
+                {i >= defaultPresets.length && (
+                  <button onClick={() => deletePreset(i)} style={{ ...glass.dangerButton, padding: '4px 8px', fontSize: '11px' }}>✕</button>
+                )}
+              </div>
+            ))}
+            <button onClick={() => setShowCustom(s => !s)} style={{
+              ...glass.pill, cursor: 'pointer', fontSize: '13px',
+              background: showCustom ? 'rgba(6,182,212,0.2)' : 'rgba(255,255,255,0.05)',
+              color: 'rgba(103,232,249,0.8)', border: '1px solid rgba(6,182,212,0.25)',
+            }}>+ Custom</button>
+          </div>
+        </div>
+
+        {/* Custom preset form */}
+        {showCustom && (
+          <div style={{ marginBottom: '20px', padding: '16px', background: 'rgba(6,182,212,0.07)', borderRadius: '20px', border: '1px solid rgba(6,182,212,0.2)', animation: 'fadeUp 0.2s ease-out' }}>
+            <p style={styles.label}>Nuevo preset</p>
+            <input placeholder="Nombre" value={customLabel} onChange={e => setCustomLabel(e.target.value)}
+              style={{ ...glass.input, marginBottom: '10px' }} />
+            <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr 1fr' : '1fr 1fr 1fr', gap: '8px', marginBottom: '12px' }}>
+              <div>
+                <p style={{ ...styles.label, marginBottom: '4px' }}>Foco (min)</p>
+                <input type="number" min="1" max="120" value={customWork} onChange={e => setCustomWork(e.target.value)} style={{ ...glass.input }} />
+              </div>
+              <div>
+                <p style={{ ...styles.label, marginBottom: '4px' }}>Desc. corto</p>
+                <input type="number" min="1" max="60" value={customShort} onChange={e => setCustomShort(e.target.value)} style={{ ...glass.input }} />
+              </div>
+              <div>
+                <p style={{ ...styles.label, marginBottom: '4px' }}>Desc. largo</p>
+                <input type="number" min="1" max="60" value={customLong} onChange={e => setCustomLong(e.target.value)} style={{ ...glass.input }} />
+              </div>
+            </div>
+            <button onClick={addCustomPreset} className="btn-hover" style={{ ...glass.button, width: '100%', fontSize: '14px' }}>Crear preset</button>
+          </div>
+        )}
+
+        {/* Mode selector */}
         <div style={{ display: 'flex', gap: '8px', marginBottom: '24px' }}>
           {Object.keys(durations).map(m => (
-            <button key={m} onClick={() => { setMode(m); setRunning(false); setTimeLeft(durations[m]) }} style={{
-              ...glass.pill, background: mode === m ? 'rgba(139,92,246,0.3)' : 'rgba(255,255,255,0.06)',
-              color: mode === m ? 'white' : 'rgba(255,255,255,0.5)', border: 'none', cursor: 'pointer', fontSize: '13px', fontWeight: mode === m ? '600' : '400',
+            <button key={m} onClick={() => switchMode(m)} style={{
+              ...glass.pill, cursor: 'pointer', fontSize: '13px',
+              background: mode === m ? `${modeColors[m].replace('0.8','0.25')}` : 'rgba(255,255,255,0.06)',
+              color: mode === m ? 'white' : 'rgba(255,255,255,0.5)',
+              border: `1px solid ${mode === m ? modeColors[m].replace('0.8','0.4') : 'rgba(255,255,255,0.1)'}`,
+              fontWeight: mode === m ? '600' : '400',
             }}>{labels[m]}</button>
           ))}
         </div>
+
+        {/* Timer ring */}
         <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '24px' }}>
           <div style={{ position: 'relative', width: '200px', height: '200px' }}>
             <svg width="200" height="200" style={{ transform: 'rotate(-90deg)' }}>
               <circle cx="100" cy="100" r="90" fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth="8" />
               <circle cx="100" cy="100" r="90" fill="none"
-                stroke={mode === 'work' ? 'rgba(139,92,246,0.8)' : 'rgba(34,197,94,0.8)'}
+                stroke={modeColors[mode]}
                 strokeWidth="8" strokeLinecap="round"
                 strokeDasharray={circumference}
                 strokeDashoffset={circumference * (1 - progress)}
-                style={{ transition: 'stroke-dashoffset 1s linear', filter: `drop-shadow(0 0 8px ${mode === 'work' ? 'rgba(139,92,246,0.6)' : 'rgba(34,197,94,0.6)'})` }}
+                style={{ transition: 'stroke-dashoffset 1s linear', filter: `drop-shadow(0 0 8px ${modeGlows[mode]})` }}
               />
             </svg>
             <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%,-50%)', textAlign: 'center' }}>
               <div style={{ fontSize: '44px', fontWeight: '700', color: 'white', lineHeight: 1, letterSpacing: '-0.02em' }}>{mins}:{secs}</div>
               <div style={{ fontSize: '13px', color: 'rgba(255,255,255,0.5)', marginTop: '4px' }}>{labels[mode]}</div>
+              {running && <div style={{ fontSize: '11px', color: modeColors[mode], marginTop: '2px', animation: 'pulseGlow 2s infinite' }}>● EN CURSO</div>}
             </div>
           </div>
         </div>
+
+        {/* Subject selector */}
         {subjects.length > 0 ? (
           <select value={subject} onChange={e => setSubject(e.target.value)} style={{ ...glass.input, marginBottom: '14px' }}>
             {subjects.map(s => <option key={s}>{s}</option>)}
@@ -565,29 +721,36 @@ function PomodoroTimer({ onSessionComplete, subjects }) {
         ) : (
           <p style={{ color: 'rgba(255,255,255,0.35)', fontSize: '13px', marginBottom: '14px', textAlign: 'center' }}>Agrega materias en la pestaña Materias</p>
         )}
+
         <div style={{ display: 'flex', gap: '10px' }}>
           <button onClick={() => setRunning(r => !r)} className="btn-hover" style={{ ...glass.button, flex: 1 }}>
             {running ? '⏸ Pausar' : '▶ Iniciar'}
           </button>
-          <button onClick={() => { setRunning(false); setTimeLeft(durations[mode]) }} style={{ ...glass.button, background: 'rgba(255,255,255,0.07)', flex: 0, minWidth: '48px' }}>↺</button>
+          <button onClick={() => { setRunning(false); setMode('work'); setTimeLeft(durations['work']) }}
+            style={{ ...glass.button, background: 'rgba(255,255,255,0.07)', flex: 0, minWidth: '48px' }}>↺</button>
         </div>
+
         <div style={{ marginTop: '20px', display: 'flex', justifyContent: 'space-between', padding: '14px', background: 'rgba(255,255,255,0.04)', borderRadius: '16px' }}>
-          <span style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px' }}>🍅 Pomodoros hoy</span>
+          <span style={{ color: 'rgba(255,255,255,0.5)', fontSize: '14px' }}>🍅 Pomodoros completados</span>
           <strong style={{ color: 'rgba(139,92,246,0.9)' }}>{count}</strong>
         </div>
       </div>
+
+      {/* History */}
       <div style={glass.card}>
         <h2 style={styles.cardTitle}>Historial de hoy</h2>
         {history.length === 0 && <p style={{ color: 'rgba(255,255,255,0.3)', fontSize: '14px' }}>Completá tu primer pomodoro para verlo aquí</p>}
-        {history.map((h, i) => (
-          <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 16px', background: 'rgba(255,255,255,0.04)', borderRadius: '16px', marginBottom: '10px' }}>
-            <div>
-              <div style={{ fontWeight: '600', fontSize: '14px' }}>🍅 {h.subject}</div>
-              <div style={{ color: 'rgba(255,255,255,0.4)', fontSize: '12px' }}>{h.time}</div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', maxHeight: '500px', overflowY: 'auto' }}>
+          {history.map((h, i) => (
+            <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 16px', background: 'rgba(255,255,255,0.04)', borderRadius: '16px' }}>
+              <div>
+                <div style={{ fontWeight: '600', fontSize: '14px' }}>🍅 {h.subject}</div>
+                <div style={{ color: 'rgba(255,255,255,0.4)', fontSize: '12px' }}>{h.time}</div>
+              </div>
+              <div style={{ color: 'rgba(139,92,246,0.9)', fontWeight: '700' }}>{preset.work} min</div>
             </div>
-            <div style={{ color: 'rgba(139,92,246,0.9)', fontWeight: '700' }}>{(h.hrs * 60).toFixed(0)} min</div>
-          </div>
-        ))}
+          ))}
+        </div>
       </div>
     </div>
   )
@@ -686,7 +849,7 @@ function SubjectsManager({ subjects, onAdd, onDelete }) {
   }
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: '24px' }}>
       <div style={glass.card}>
         <h2 style={styles.cardTitle}>Agregar materia</h2>
         <label style={styles.label}>Nombre de la materia</label>
@@ -948,67 +1111,6 @@ function CalendarNotes({ notes, subjects, onAddNote, onDeleteNote }) {
   )
 }
 
-// ─── Styles ───────────────────────────────────────────────────────────────────
-
-const styles = {
-  page: {
-    minHeight: '100vh',
-    width: '100%',
-    padding: '40px 32px 80px',
-    fontFamily: '"SF Pro Display", -apple-system, "Inter", "Helvetica Neue", sans-serif',
-    color: 'rgba(255,255,255,0.88)',
-    position: 'relative',
-    boxSizing: 'border-box',
-  },
-  container: {
-    maxWidth: '1600px',
-    margin: '0 auto',
-    position: 'relative',
-    width: '100%',
-  },
-  header: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: '40px',
-    flexWrap: 'wrap',
-    gap: '20px',
-  },
-  title: {
-    fontSize: '58px',
-    fontWeight: '800',
-    margin: 0,
-    background: 'linear-gradient(135deg, #ffffff 0%, rgba(167,139,250,0.9) 50%, rgba(96,165,250,0.8) 100%)',
-    WebkitBackgroundClip: 'text',
-    WebkitTextFillColor: 'transparent',
-    backgroundClip: 'text',
-    letterSpacing: '-0.03em',
-    lineHeight: 1,
-  },
-  subtitle: {
-    color: 'rgba(255,255,255,0.3)',
-    margin: '10px 0 0',
-    fontSize: '16px',
-    letterSpacing: '0.01em',
-  },
-  cardTitle: {
-    margin: '0 0 24px 0',
-    fontSize: '18px',
-    fontWeight: '700',
-    color: 'rgba(255,255,255,0.9)',
-    letterSpacing: '-0.01em',
-  },
-  label: {
-    display: 'block',
-    fontSize: '11px',
-    fontWeight: '600',
-    color: 'rgba(255,255,255,0.35)',
-    textTransform: 'uppercase',
-    letterSpacing: '0.1em',
-    marginBottom: '8px',
-  },
-}
-
 // ─── Main App ─────────────────────────────────────────────────────────────────
 
 export default function App({ session }) {
@@ -1017,18 +1119,99 @@ export default function App({ session }) {
   const [notes, setNotes] = React.useState([])
   const [loading, setLoading] = React.useState(true)
   const [tab, setTab] = React.useState('dashboard')
+  const isMobile = useIsMobile()
+
+  // ─── Styles ───────────────────────────────────────────────────────────────────
+
+  const styles = {
+    page: {
+      minHeight: '100vh',
+      width: '100%',
+      padding: isMobile ? '24px 16px 80px' : '40px 32px 80px',
+      fontFamily: '"SF Pro Display", -apple-system, "Inter", "Helvetica Neue", sans-serif',
+      color: 'rgba(255,255,255,0.88)',
+      position: 'relative',
+      boxSizing: 'border-box',
+    },
+    container: {
+      maxWidth: '1600px',
+      margin: '0 auto',
+      position: 'relative',
+      width: '100%',
+    },
+    header: {
+      display: 'flex',
+      justifyContent: 'space-between',
+      alignItems: 'flex-start',
+      marginBottom: '40px',
+      flexWrap: 'wrap',
+      gap: '20px',
+    },
+    title: {
+      fontSize: '58px',
+      fontWeight: '800',
+      margin: 0,
+      background: 'linear-gradient(135deg, #ffffff 0%, rgba(167,139,250,0.9) 50%, rgba(96,165,250,0.8) 100%)',
+      WebkitBackgroundClip: 'text',
+      WebkitTextFillColor: 'transparent',
+      backgroundClip: 'text',
+      letterSpacing: '-0.03em',
+      lineHeight: 1,
+    },
+    subtitle: {
+      color: 'rgba(255,255,255,0.3)',
+      margin: '10px 0 0',
+      fontSize: '16px',
+      letterSpacing: '0.01em',
+    },
+    cardTitle: {
+      margin: '0 0 24px 0',
+      fontSize: '18px',
+      fontWeight: '700',
+      color: 'rgba(255,255,255,0.9)',
+      letterSpacing: '-0.01em',
+    },
+    label: {
+      display: 'block',
+      fontSize: '11px',
+      fontWeight: '600',
+      color: 'rgba(255,255,255,0.35)',
+      textTransform: 'uppercase',
+      letterSpacing: '0.1em',
+      marginBottom: '8px',
+    },
+  }
 
   // Form state
   const [subject, setSubject] = React.useState('')
   const [hours, setHours] = React.useState('')
-  const [date, setDate] = React.useState(() => new Date().toISOString().split('T')[0])
+  const [date, setDate] = React.useState(() => {
+    const now = new Date()
+    return `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`
+  })
   const [sessionNotes, setSessionNotes] = React.useState('')
   const [studyType, setStudyType] = React.useState(STUDY_TYPES[0])
   const [selectedTags, setSelectedTags] = React.useState([])
 
   // Goals
-  const [weeklyGoal, setWeeklyGoal] = React.useState(25)
-  const [subjectGoals, setSubjectGoals] = React.useState({})
+  const [weeklyGoal, setWeeklyGoal] = React.useState(() => {
+    const saved = localStorage.getItem('weeklyGoal')
+    return saved ? Number(saved) : 25
+  })
+
+  const [subjectGoals, setSubjectGoals] = React.useState(() => {
+    const saved = localStorage.getItem('subjectGoals')
+    return saved ? JSON.parse(saved) : {}
+  })
+
+  React.useEffect(() => {
+    localStorage.setItem('weeklyGoal', weeklyGoal)
+  }, [weeklyGoal])
+
+  React.useEffect(() => {
+    localStorage.setItem('subjectGoals', JSON.stringify(subjectGoals))
+  }, [subjectGoals])
+
   const [editingGoals, setEditingGoals] = React.useState(false)
 
   // Modals
@@ -1084,7 +1267,8 @@ export default function App({ session }) {
   }
 
   async function addPomodoroSession(subj, hrs) {
-    const today = new Date().toISOString().split('T')[0]
+    const now = new Date()
+    const today = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`
     await supabase.from('study_sessions').insert([{ 
       subject: subj, hours: hrs, session_date: today, 
       study_type: 'Práctica', notes: 'Registrado automáticamente desde Pomodoro', 
@@ -1173,9 +1357,22 @@ export default function App({ session }) {
           {/* Header */}
           <div style={styles.header}>
             <div>
-              <h1 style={styles.title}>Study Tracker</h1>
-              <p style={styles.subtitle}>Seguimiento inteligente de horas de estudio</p>
-            </div>
+               <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '8px' }}>
+                  <img
+                    src={'/logo-highcontrast-black.png'}
+                    alt="Velin"
+                    style={{
+                      width: '100px',
+                      height: '100px',
+                      objectFit: 'contain',
+                      filter: 'drop-shadow(0 0 12px rgba(139,92,246,0.5))',
+                    }}
+                  /> 
+                  <div>
+                    <h1 style={styles.title}>Velin</h1>
+                  </div>
+                </div>          
+              </div>
             <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
               {streak > 0 && (
                 <div style={{ ...glass.pill, color: 'rgba(251,191,36,0.95)', borderColor: 'rgba(251,191,36,0.3)', boxShadow: '0 0 16px rgba(251,191,36,0.15)' }}>
@@ -1199,12 +1396,17 @@ export default function App({ session }) {
             </div>
           </div>
 
-          <TabBar tabs={TABS} active={tab} onChange={setTab} />
+          <TabBar tabs={TABS} active={tab} onChange={setTab} isMobile={isMobile} />
 
           {/* ── Dashboard ──────────────────────────────────────────────────── */}
           {tab === 'dashboard' && (
             <>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '18px', marginBottom: '28px' }}>
+              <div style={{
+                display: 'grid',
+                gridTemplateColumns: isMobile ? '1fr 1fr' : 'repeat(auto-fit, minmax(190px, 1fr))',
+                gap: isMobile ? '12px' : '18px',
+                marginBottom: '28px'
+              }}>
                 <StatCard label="Horas esta semana" value={`${totalHours.toFixed(1)}h`}
                   sub={weekChange !== null ? `${weekChange > 0 ? '+' : ''}${weekChange}% vs semana anterior` : 'Primera semana'}
                   accentColor="rgba(139,92,246,0.2)" />
@@ -1265,7 +1467,7 @@ export default function App({ session }) {
 
           {/* ── Sessions ───────────────────────────────────────────────────── */}
           {tab === 'sessions' && (
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: '24px' }}>
               <div style={glass.card}>
                 <h2 style={styles.cardTitle}>Nueva sesión</h2>
 
@@ -1345,7 +1547,7 @@ export default function App({ session }) {
           {/* ── Stats ──────────────────────────────────────────────────────── */}
           {tab === 'stats' && (
             <>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px', marginBottom: '24px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: '24px', marginBottom: '24px' }}>
                 <div style={glass.card}>
                   <h2 style={styles.cardTitle}>Horas por semana (últimas 12)</h2>
                   <WeeklyChart sessions={sessions} />
@@ -1355,7 +1557,7 @@ export default function App({ session }) {
                   <SubjectChart sessions={sessions} subjects={subjects} />
                 </div>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: '24px' }}>
                 <div style={glass.card}>
                   <h2 style={styles.cardTitle}>Días más productivos</h2>
                   <DayOfWeekChart sessions={sessions} />
@@ -1370,7 +1572,7 @@ export default function App({ session }) {
 
           {/* ── Goals ──────────────────────────────────────────────────────── */}
           {tab === 'goals' && (
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: '24px' }}>
               <div style={glass.card}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
                   <h2 style={{ ...styles.cardTitle, margin: 0 }}>Metas</h2>
@@ -1446,11 +1648,16 @@ export default function App({ session }) {
           textAlign: 'center',
           padding: '40px 0 0',
           color: 'rgba(255,255,255,0.15)',
-          fontSize : '12px',
+          fontSize: '12px',
           letterSpacing: '0.08em',
           userSelect: 'none',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: '10px',
         }}>
-          <span>✦ Creado por </span>
+          <img src={'/logo-highcontrast-black.png'} alt="" style={{ width: '18px', height: '18px', objectFit: 'contain', opacity: 0.3 }} />
+          <span>Velin · Creado por </span>
           <a
             href="https://github.com/ezexwrn"
             target="_blank"
@@ -1461,7 +1668,7 @@ export default function App({ session }) {
           >
             ezexwrn
           </a>
-          <span> · © {new Date().getFullYear()} Todos los derechos reservados</span>
+          <span>· © {new Date().getFullYear()} Todos los derechos reservados</span>
         </div>
       </div>
     </>
