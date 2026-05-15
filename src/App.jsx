@@ -1396,7 +1396,7 @@ export default function App({ session }) {
             flexDirection: isMobile ? 'column' : 'row',
           }}>
             <div>
-               <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '8px' }}>
+               <div style={{ display: isMobile ? 'grid' : 'flex', gridTemplateColumns: isMobile ? '100px 1fr' : undefined, columnGap: isMobile ? '16px' : undefined, alignItems: isMobile ? 'center' : 'flex-start', marginBottom: '8px', width: '100%', minHeight: isMobile ? '100px' : undefined }}>
                   <img
                     src={'/logo-highcontrast-black.png'}
                     alt="Velin"
@@ -1406,11 +1406,12 @@ export default function App({ session }) {
                       objectFit: 'contain',
                       filter: 'drop-shadow(0 0 12px rgba(139,92,246,0.5))',
                     }}
-                  /> 
-                  <div>
+                  />
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center' }}>
                     <h1 style={{
                       ...styles.title,
-                      fontSize: isMobile ? '36px' : '58px',
+                      fontSize: isMobile ? '42px' : '58px',
+                      margin: 0,
                     }}>Velin</h1>
                   </div>
                 </div>          

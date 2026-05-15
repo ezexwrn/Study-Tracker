@@ -1,11 +1,14 @@
 import { useState, useEffect } from 'react'
 
 export function useIsMobile(breakpoint = 768) {
-  const [isMobile, setIsMobile] = useState(window.innerWidth < breakpoint)
+  const [isMobile, setIsMobile] = useState(false)
+
   useEffect(() => {
-    const handler = () => setIsMobile(window.innerWidth < breakpoint)
-    window.addEventListener('resize', handler)
-    return () => window.removeEventListener('resize', handler)
+    const check = () => setIsMobile(window.innerWidth < breakpoint)
+    check() // ejecuta inmediatamente al montar
+    window.addEventListener('resize', check)
+    return () => window.removeEventListener('resize', check)
   }, [breakpoint])
+
   return isMobile
 }
