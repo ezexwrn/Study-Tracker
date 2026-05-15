@@ -249,33 +249,57 @@ function Background() {
 // ─── Tab Bar ─────────────────────────────────────────────────────────────────
 
 function TabBar({ tabs, active, onChange, isMobile }) {
+  const [menuOpen, setMenuOpen] = React.useState(false)
   if (isMobile) {
-    return (
-      <div style={{ marginBottom: '28px' }}>
-        <select
-          value={active}
-          onChange={e => onChange(e.target.value)}
-          style={{
-            width: '100%',
-            padding: '14px 18px',
-            borderRadius: '20px',
-            border: '1px solid rgba(255,255,255,0.12)',
-            background: 'rgba(255,255,255,0.07)',
-            backdropFilter: 'blur(16px)',
-            color: 'white',
-            fontSize: '15px',
-            fontWeight: '600',
-            outline: 'none',
-            fontFamily: 'inherit',
-            cursor: 'pointer',
-          }}
-        >
-          {tabs.map(t => (
-            <option key={t.id} value={t.id}>{t.icon} {t.label}</option>
-          ))}
-        </select>
-      </div>
-    )
+   return (
+     <div style={{ marginBottom: '28px', position: 'relative' }}>
+       <button
+         onClick={() => setMenuOpen(o => !o)}
+         style={{
+           width: '100%', padding: '14px 20px',
+           borderRadius: '20px',
+           border: '1px solid rgba(255,255,255,0.12)',
+           background: 'rgba(255,255,255,0.07)',
+           backdropFilter: 'blur(16px)',
+           color: 'white', fontSize: '15px', fontWeight: '600',
+           fontFamily: 'inherit', cursor: 'pointer',
+           display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+         }}
+       >
+         <span>{tabs.find(t => t.id === active)?.icon} {tabs.find(t => t.id === active)?.label}</span>
+         <span style={{ fontSize: '12px', opacity: 0.5, transition: 'transform 0.2s', transform: menuOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}>▼</span>
+       </button>
+       {menuOpen && (
+         <div style={{
+           position: 'absolute', top: 'calc(100% + 8px)', left: 0, right: 0,
+           background: 'rgba(15,10,30,0.95)',
+           backdropFilter: 'blur(24px)',
+           border: '1px solid rgba(255,255,255,0.12)',
+           borderRadius: '20px', zIndex: 100,
+           overflow: 'hidden',
+           boxShadow: '0 16px 48px rgba(0,0,0,0.5)',
+           animation: 'fadeUp 0.2s ease-out',
+         }}>
+           {tabs.map(t => (
+             <button key={t.id} onClick={() => { onChange(t.id); setMenuOpen(false) }} style={{
+               width: '100%', padding: '14px 20px',
+               background: active === t.id ? 'rgba(139,92,246,0.2)' : 'transparent',
+               border: 'none',
+               borderBottom: '1px solid rgba(255,255,255,0.05)',
+               color: active === t.id ? 'white' : 'rgba(255,255,255,0.55)',
+               fontWeight: active === t.id ? '600' : '400',
+               fontSize: '15px', fontFamily: 'inherit', cursor: 'pointer',
+               display: 'flex', alignItems: 'center', gap: '10px',
+               textAlign: 'left',
+             }}>
+               <span>{t.icon}</span>{t.label}
+               {active === t.id && <span style={{ marginLeft: 'auto', color: 'rgba(139,92,246,0.9)' }}>✓</span>}
+             </button>
+           ))}
+         </div>
+       )}
+     </div>
+   )
   }
 
   return (
@@ -314,22 +338,24 @@ function TabBar({ tabs, active, onChange, isMobile }) {
 
 // ─── Stat Card ────────────────────────────────────────────────────────────────
 
-function StatCard({ label, value, sub, accentColor }) {
+function StatCard({ label, value, sub, accentColor, isMobile }) {
   return (
     <div className="glass-hover" style={{
       ...glass.card,
+      padding: isMobile ? '18px' : '32px',
+      borderRadius: isMobile ? '20px' : '32px',
       transition: 'transform 0.25s, box-shadow 0.25s',
     }}>
       <div style={{
         position: 'absolute', top: '-30px', right: '-30px',
-        width: '100px', height: '100px',
+        width: '80px', height: '80px',
         background: accentColor || 'rgba(139,92,246,0.2)',
-        borderRadius: '50%', filter: 'blur(28px)',
+        borderRadius: '50%', filter: 'blur(24px)',
         pointerEvents: 'none',
       }} />
-      <p style={{ margin: '0 0 10px 0', color: 'rgba(255,255,255,0.45)', fontSize: '12px', textTransform: 'uppercase', letterSpacing: '0.1em', fontWeight: '500' }}>{label}</p>
-      <p style={{ margin: 0, fontSize: '38px', fontWeight: '700', color: 'white', lineHeight: 1, letterSpacing: '-0.02em' }}>{value}</p>
-      {sub && <p style={{ margin: '8px 0 0 0', color: 'rgba(255,255,255,0.35)', fontSize: '13px' }}>{sub}</p>}
+      <p style={{ margin: '0 0 8px 0', color: 'rgba(255,255,255,0.45)', fontSize: isMobile ? '10px' : '12px', textTransform: 'uppercase', letterSpacing: '0.1em', fontWeight: '500' }}>{label}</p>
+      <p style={{ margin: 0, fontSize: isMobile ? '26px' : '38px', fontWeight: '700', color: 'white', lineHeight: 1, letterSpacing: '-0.02em' }}>{value}</p>
+      {sub && <p style={{ margin: '6px 0 0 0', color: 'rgba(255,255,255,0.35)', fontSize: isMobile ? '11px' : '13px' }}>{sub}</p>}
     </div>
   )
 }
@@ -758,7 +784,7 @@ function PomodoroTimer({ onSessionComplete, subjects, isMobile }) {
 
 // ─── Session Row ──────────────────────────────────────────────────────────────
 
-function SessionRow({ session, onDelete, onEdit, subjects }) {
+function SessionRow({ session, onDelete, onEdit, subjects, isMobile }) {
   const typeColors = {
     Teoría: 'rgba(96,165,250,0.7)', Práctica: 'rgba(34,197,94,0.7)',
     Parcial: 'rgba(239,68,68,0.7)', TP: 'rgba(251,191,36,0.7)', Lectura: 'rgba(167,139,250,0.7)',
@@ -767,37 +793,44 @@ function SessionRow({ session, onDelete, onEdit, subjects }) {
   const color = SUBJECT_COLORS[subjIdx >= 0 ? subjIdx % SUBJECT_COLORS.length : 0]
   return (
     <div style={{
-      display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-      padding: '16px 18px', background: 'rgba(255,255,255,0.04)',
+      padding: isMobile ? '12px 14px' : '16px 18px',
+      background: 'rgba(255,255,255,0.04)',
       border: `1px solid ${color.border.replace('0.5', '0.15')}`,
-      borderRadius: '20px', transition: 'border-color 0.2s',
+      borderRadius: '20px',
     }}>
-      <div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-          <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: color.accent, boxShadow: `0 0 6px ${color.glow}` }} />
-          <span style={{ fontWeight: '600', fontSize: '15px' }}>{session.subject}</span>
-        </div>
-        <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-          <span style={{ color: 'rgba(255,255,255,0.4)', fontSize: '13px' }}>{formatDate(session.session_date)}</span>
-          {session.study_type && (
-            <span style={{
-              fontSize: '11px', padding: '2px 8px', borderRadius: '999px',
-              background: typeColors[session.study_type]?.replace('0.7', '0.12') || 'rgba(255,255,255,0.08)',
-              color: typeColors[session.study_type] || 'rgba(255,255,255,0.5)',
-              border: `1px solid ${typeColors[session.study_type]?.replace('0.7', '0.3') || 'rgba(255,255,255,0.1)'}`,
-            }}>{session.study_type}</span>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+            <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: color.accent, flexShrink: 0 }} />
+            <span style={{ fontWeight: '600', fontSize: isMobile ? '14px' : '15px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{session.subject}</span>
+          </div>
+          <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
+            <span style={{ color: 'rgba(255,255,255,0.4)', fontSize: '12px' }}>{formatDate(session.session_date)}</span>
+            {session.study_type && (
+              <span style={{
+                fontSize: '11px', padding: '2px 7px', borderRadius: '999px',
+                background: typeColors[session.study_type]?.replace('0.7', '0.12') || 'rgba(255,255,255,0.08)',
+                color: typeColors[session.study_type] || 'rgba(255,255,255,0.5)',
+                border: `1px solid ${typeColors[session.study_type]?.replace('0.7', '0.3') || 'rgba(255,255,255,0.1)'}`,
+              }}>{session.study_type}</span>
+            )}
+            {!isMobile && session.tags?.map(tag => (
+              <span key={tag} style={{ fontSize: '11px', padding: '2px 8px', borderRadius: '999px', background: 'rgba(139,92,246,0.1)', color: 'rgba(196,181,253,0.8)', border: '1px solid rgba(139,92,246,0.2)' }}>{tag}</span>
+            ))}
+          </div>
+          {session.notes && !isMobile && (
+            <div style={{ color: 'rgba(255,255,255,0.35)', fontSize: '12px', marginTop: '4px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{session.notes}</div>
           )}
-          {session.tags?.map(tag => (
-            <span key={tag} style={{ fontSize: '11px', padding: '2px 8px', borderRadius: '999px', background: 'rgba(139,92,246,0.1)', color: 'rgba(196,181,253,0.8)', border: '1px solid rgba(139,92,246,0.2)' }}>{tag}</span>
-          ))}
         </div>
-        {session.notes && <div style={{ color: 'rgba(255,255,255,0.35)', fontSize: '12px', marginTop: '4px', maxWidth: '260px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{session.notes}</div>}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0, marginLeft: '10px' }}>
+          <span style={{ fontWeight: '700', color: color.text, fontSize: isMobile ? '15px' : '18px' }}>{Number(session.hours).toFixed(1)}h</span>
+          {!isMobile && <button onClick={() => onEdit(session)} style={{ ...glass.pill, cursor: 'pointer', fontSize: '13px', color: 'rgba(255,255,255,0.5)' }}>✎</button>}
+          <button onClick={() => onDelete(session.id)} style={glass.dangerButton}>✕</button>
+        </div>
       </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-        <span style={{ fontWeight: '700', color: color.text, fontSize: '18px' }}>{Number(session.hours).toFixed(1)}h</span>
-        <button onClick={() => onEdit(session)} style={{ ...glass.pill, cursor: 'pointer', fontSize: '13px', color: 'rgba(255,255,255,0.5)' }}>✎</button>
-        <button onClick={() => onDelete(session.id)} style={glass.dangerButton}>✕</button>
-      </div>
+      {isMobile && (
+        <button onClick={() => onEdit(session)} style={{ ...glass.ghostButton, marginTop: '8px', fontSize: '12px', padding: '6px 14px', width: '100%' }}>✎ Editar</button>
+      )}
     </div>
   )
 }
@@ -1357,7 +1390,11 @@ export default function App({ session }) {
       <div style={{ ...pageBase, padding: pagePadding }}>
         <div style={styles.container}>
           {/* Header */}
-          <div style={styles.header}>
+          <div style={{
+            ...styles.header,
+            marginBottom: isMobile ? '24px' : '40px',
+            flexDirection: isMobile ? 'column' : 'row',
+          }}>
             <div>
                <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '8px' }}>
                   <img
@@ -1371,7 +1408,10 @@ export default function App({ session }) {
                     }}
                   /> 
                   <div>
-                    <h1 style={styles.title}>Velin</h1>
+                    <h1 style={{
+                      ...styles.title,
+                      fontSize: isMobile ? '36px' : '58px',
+                    }}>Velin</h1>
                   </div>
                 </div>          
               </div>
@@ -1406,19 +1446,19 @@ export default function App({ session }) {
               <div style={{
                 display: 'grid',
                 gridTemplateColumns: isMobile ? '1fr 1fr' : 'repeat(auto-fit, minmax(190px, 1fr))',
-                gap: isMobile ? '12px' : '18px',
-                marginBottom: '28px'
+                gap: isMobile ? '10px' : '18px',
+                marginBottom: isMobile ? '16px' : '28px'
               }}>
-                <StatCard label="Horas esta semana" value={`${totalHours.toFixed(1)}h`}
+                <StatCard label="Horas esta semana" value={`${totalHours.toFixed(1)}h`} isMobile={isMobile}
                   sub={weekChange !== null ? `${weekChange > 0 ? '+' : ''}${weekChange}% vs semana anterior` : 'Primera semana'}
                   accentColor="rgba(139,92,246,0.2)" />
-                <StatCard label="Días activos" value={activeDays} sub="esta semana" accentColor="rgba(34,197,94,0.15)" />
-                <StatCard label="Promedio diario" value={`${dailyAvg.toFixed(1)}h`} sub="por día activo" accentColor="rgba(6,182,212,0.15)" />
-                <StatCard label="Racha actual" value={`${streak}d`} sub="días consecutivos" accentColor="rgba(251,191,36,0.15)" />
-                {topSubject && <StatCard label="Materia top" value={topSubject[0]} sub={`${topSubject[1].toFixed(1)}h esta semana`} accentColor="rgba(236,72,153,0.15)" />}
+                <StatCard label="Días activos" value={activeDays} sub="esta semana" accentColor="rgba(34,197,94,0.15)" isMobile={isMobile} />
+                <StatCard label="Promedio diario" value={`${dailyAvg.toFixed(1)}h`} sub="por día activo" accentColor="rgba(6,182,212,0.15)" isMobile={isMobile} />
+                <StatCard label="Racha actual" value={`${streak}d`} sub="días consecutivos" accentColor="rgba(251,191,36,0.15)" isMobile={isMobile} />
+                {topSubject && <StatCard label="Materia top" value={topSubject[0]} sub={`${topSubject[1].toFixed(1)}h esta semana`} accentColor="rgba(236,72,153,0.15)" isMobile={isMobile} />}
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '24px', marginBottom: '24px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '2fr 1fr', gap: isMobile ? '14px' : '24px', marginBottom: isMobile ? '14px' : '28px' }}>
                 <div style={glass.card}>
                   <h2 style={styles.cardTitle}>Actividad — últimas 14 semanas</h2>
                   <Heatmap sessions={sessions} onDayClick={setSelectedDay} />
@@ -1450,7 +1490,7 @@ export default function App({ session }) {
                 )}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                   {weekSessions.slice(0, 5).map(s => (
-                    <SessionRow key={s.id} session={s} onDelete={deleteSession} onEdit={setEditingSession} subjects={subjects} />
+                    <SessionRow key={s.id} session={s} onDelete={deleteSession} onEdit={setEditingSession} subjects={subjects} isMobile={isMobile} />
                   ))}
                 </div>
                 {weekSessions.length > 5 && (
@@ -1534,7 +1574,7 @@ export default function App({ session }) {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', maxHeight: '600px', overflowY: 'auto' }}>
                   {sessions.length === 0 && <p style={{ color: 'rgba(255,255,255,0.3)', fontSize: '14px' }}>Sin sesiones todavía</p>}
                   {sessions.map(s => (
-                    <SessionRow key={s.id} session={s} onDelete={deleteSession} onEdit={setEditingSession} subjects={subjects} />
+                    <SessionRow key={s.id} session={s} onDelete={deleteSession} onEdit={setEditingSession} subjects={subjects} isMobile={isMobile} />
                   ))}
                 </div>
               </div>
@@ -1635,7 +1675,7 @@ export default function App({ session }) {
               </div>
               {daySessions.length === 0
                 ? <p style={{ color: 'rgba(255,255,255,0.3)' }}>Sin sesiones este día</p>
-                : daySessions.map(s => <SessionRow key={s.id} session={s} onDelete={deleteSession} onEdit={setEditingSession} subjects={subjects} />)
+                : daySessions.map(s => <SessionRow key={s.id} session={s} onDelete={deleteSession} onEdit={setEditingSession} subjects={subjects} isMobile={isMobile} />)
               }
             </div>
           </div>
