@@ -1396,7 +1396,7 @@ export default function App({ session }) {
             flexDirection: isMobile ? 'column' : 'row',
           }}>
             <div>
-               <div style={{ display: isMobile ? 'grid' : 'flex', gridTemplateColumns: isMobile ? '100px 1fr' : undefined, columnGap: isMobile ? '16px' : undefined, alignItems: isMobile ? 'center' : 'flex-start', marginBottom: '8px', width: '100%', minHeight: isMobile ? '100px' : undefined }}>
+               <div style={{ display: isMobile ? 'grid' : 'flex', gridTemplateColumns: isMobile ? '100px 1fr' : undefined, columnGap: isMobile ? '16px' : undefined, alignItems: 'center', marginBottom: '8px', width: '100%', minHeight: isMobile ? '100px' : undefined }}>
                   <img
                     src={'/logo-highcontrast-black.png'}
                     alt="Velin"
